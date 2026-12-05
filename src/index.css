@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Palette — Warm Light Mode (Default) */
+  --bg-canvas: #FAF8F5;
+  --bg-surface: #F3EFEA;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #0F1D36;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-hairline: #E2DDD5;
+
+  /* Brand & Section Accents */
+  --accent-gold: #B08D3C;
+  --accent-gold-hover: #97762E;
+  --accent-navy: #0F1D36;
+  --accent-neolife: #156143;
+  --accent-neolife-soft: #E9F3EE;
+  --accent-studio: #242938;
+  --accent-studio-soft: #EFECE6;
+  --logo-bg: #0F1D36;
+  --logo-fg: #FAF8F5;
+
+  /* Semantic Status Surfaces */
+  --status-success-bg: #ECF7F1;
+  --status-success-border: #B8DFCA;
+  --status-success-text: #145339;
+  --status-warning-bg: #FDF7EA;
+  --status-warning-border: #E8D29B;
+  --status-warning-text: #7A5812;
+  --status-error-bg: #FDF1F1;
+  --status-error-border: #E9B9B9;
+  --status-error-text: #8F2424;
+  --status-info-bg: #F1F5FA;
+  --status-info-border: #CBD6E6;
+  --status-info-text: #1E3A5F;
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Layout, Radius & Elevation */
+  --container-max: 80rem;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --shadow-card: 0 1px 2px rgba(15, 29, 54, 0.04);
+  --shadow-popover: 0 8px 24px rgba(15, 29, 54, 0.08);
+  --shadow-modal: 0 20px 48px rgba(15, 29, 54, 0.16);
+}
+
+.dark {
+  /* Palette — Deep Navy & Charcoal Dark Mode */
+  --bg-canvas: #0A1324;
+  --bg-surface: #111C33;
+  --bg-elevated: #16233E;
+  --text-primary: #F5F2EB;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border-hairline: #1E2D4A;
+
+  /* Brand & Section Accents */
+  --accent-gold: #D4AF5A;
+  --accent-gold-hover: #E2C379;
+  --accent-navy: #F5F2EB;
+  --accent-neolife: #34A874;
+  --accent-neolife-soft: #102B22;
+  --accent-studio: #E5DFD3;
+  --accent-studio-soft: #1A2438;
+  --logo-bg: #111C33;
+  --logo-fg: #F5F2EB;
+
+  /* Semantic Status Surfaces */
+  --status-success-bg: #0F291F;
+  --status-success-border: #205740;
+  --status-success-text: #9AE0BE;
+  --status-warning-bg: #292110;
+  --status-warning-border: #66501E;
+  --status-warning-text: #EED08B;
+  --status-error-bg: #2B1316;
+  --status-error-border: #6E2830;
+  --status-error-text: #F2A8AE;
+  --status-info-bg: #122038;
+  --status-info-border: #29416B;
+  --status-info-text: #B8CEEF;
+
+  /* Elevation */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.56);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    line-height: 1.65;
+    overflow-x: hidden;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-gold);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
