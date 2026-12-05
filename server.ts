@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import express, { type Request } from 'express';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -54,10 +54,30 @@ try {
   firebaseProjectId = '';
 }
 
+let credential: ReturnType<typeof cert> | undefined = undefined;
+const credJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON?.trim();
+if (credJson) {
+  try {
+    const parsedCreds = JSON.parse(credJson);
+    if (parsedCreds && typeof parsedCreds === 'object' && parsedCreds.private_key && parsedCreds.client_email) {
+      if (firebaseProjectId && parsedCreds.project_id && parsedCreds.project_id !== firebaseProjectId) {
+        console.error('Error: GOOGLE_APPLICATION_CREDENTIALS_JSON project_id does not match firebase-applet-config.json project ID.');
+      } else {
+        credential = cert(parsedCreds);
+      }
+    } else {
+      console.error('Error: GOOGLE_APPLICATION_CREDENTIALS_JSON is missing required service-account fields (private_key, client_email).');
+    }
+  } catch (err) {
+    console.error('Error parsing GOOGLE_APPLICATION_CREDENTIALS_JSON:', err instanceof Error ? err.message : String(err));
+  }
+}
+
 const adminApp = firebaseProjectId
   ? getApps().length
     ? getApp()
     : initializeApp({
+        ...(credential ? { credential } : {}),
         projectId: firebaseProjectId,
         storageBucket: firebaseStorageBucket || undefined,
       })
