@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+private_assets/
+uploads/
+*.pdf
+!.env.example
+
