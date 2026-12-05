@@ -9,5 +9,10 @@ coverage/
 private_assets/
 uploads/
 *.pdf
-!.env.example
-
+*.zip
+*.tar.gz
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccountKey.json
+*.pem
+*.key
