@@ -87,6 +87,8 @@ export interface BackendDataStore {
 
 export interface BackendStorageStore {
   readFile(objectPath: string): Promise<{ buffer: Buffer; contentType?: string } | null>;
+  writeEbookPdf(buffer: Buffer): Promise<string>;
+  readEbookPdf(objectPath: string): Promise<{ buffer: Buffer; contentType?: string } | null>;
 }
 
 export type AdminVerifier = (req: Request) => Promise<{ uid: string; email: string } | null>;
@@ -543,6 +545,52 @@ export function createApiApp(deps: ApiAppDependencies): Express {
     }
   });
 
+  // Admin eBook PDF Upload Endpoint (Supabase private storage)
+  app.post(
+    '/api/admin/ebook/upload',
+    rateLimit(5, 60_000),
+    express.raw({ type: 'application/pdf', limit: '25mb' }),
+    async (req: Request, res: Response) => {
+      const admin = await verifyAdminBearer(req);
+      if (!admin) {
+        return res.status(403).json({ error: 'Administrator verification required.' });
+      }
+
+      const contentType = (req.header('Content-Type') || '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+
+      if (contentType !== 'application/pdf') {
+        return res.status(415).json({ error: 'Only PDF files are accepted.' });
+      }
+
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'A non-empty PDF file is required.' });
+      }
+
+      if (req.body.length > 25 * 1024 * 1024) {
+        return res.status(413).json({ error: 'PDF must be 25 MB or smaller.' });
+      }
+
+      if (req.body.subarray(0, 5).toString('ascii') !== '%PDF-') {
+        return res.status(400).json({ error: 'The uploaded file is not a valid PDF.' });
+      }
+
+      try {
+        const objectPath = await storageStore.writeEbookPdf(req.body);
+
+        if (!isValidGatedObjectPath(objectPath)) {
+          return res.status(500).json({ error: 'Storage returned an invalid file path.' });
+        }
+
+        return res.status(201).json({ objectPath });
+      } catch (err) {
+        return handleBackendError(res, err, 'Failed to upload eBook PDF.');
+      }
+    }
+  );
+
   // Secure eBook Request & Canonical Delivery Endpoint (ignores client sealedPdfUrl/sender fields)
   const ebookRequestSchema = z.object({
     name: z.string().trim().min(1).max(120),
@@ -744,7 +792,7 @@ export function createApiApp(deps: ApiAppDependencies): Express {
         return res.status(400).json({ error: 'Invalid gated storage reference.' });
       }
 
-      const fileData = await storageStore.readFile(objectPath);
+      const fileData = await storageStore.readEbookPdf(objectPath);
       if (!fileData) {
         return res.status(404).json({ error: 'Stored PDF file could not be found.' });
       }

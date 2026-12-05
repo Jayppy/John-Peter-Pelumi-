@@ -10,6 +10,7 @@ import {
   fetchAdminIntegrationsStatus,
   sealContentAdmin,
   sendAdminTestEmail,
+     uploadAdminEbookPdf,
 } from '../../services/apiClient';
 import {
   getAnalyticsEventsAdmin,
@@ -17,7 +18,6 @@ import {
   getEmailDeliveriesAdmin,
   getLeadsAdmin,
   saveEbookConfig,
-  uploadStorageFile,
 } from '../../services/firestoreService';
 import type { AnalyticsEvent, EbookConfig, EmailDelivery, Lead } from '../../types/platform';
 import { AdminLayout } from './AdminLayout';
@@ -117,7 +117,7 @@ export function AdminEbooksManager() {
     setUploadingPdf(true);
     setStatusMsg(null);
     try {
-      const objectPath = await uploadStorageFile('gated', 'ebooks', file);
+      const objectPath = await uploadAdminEbookPdf(file);
       const sealedPdfUrl = await sealContentAdmin(objectPath);
       setEbook((prev) => ({
         ...prev,
@@ -127,11 +127,7 @@ export function AdminEbooksManager() {
       }));
       setStatusMsg(`Uploaded and sealed "${file.name}". Click Save eBook Configuration to activate delivery.`);
     } catch (err) {
-      setStatusMsg(
-        err instanceof Error
-          ? `${err.message} (Firebase Storage requires an initialized Blaze bucket before direct upload succeeds.)`
-          : 'PDF upload failed.'
-      );
+      setStatusMsg(err instanceof Error ? err.message : 'PDF upload failed.');
     } finally {
       setUploadingPdf(false);
     }
@@ -313,13 +309,13 @@ export function AdminEbooksManager() {
                 <span className="font-medium text-[var(--text-primary)] sm:text-right">
                   {ebook.pdfReady && ebook.sealedPdfUrl
                     ? 'PDF Sealed in Gated Storage'
-                    : 'PDF Unavailable (Pending Blaze Storage Upload)'}
+                    : 'PDF Unavailable (Upload Required)'}
                 </span>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
                 <span className="text-[var(--text-muted)] shrink-0">Verified Master File</span>
                 <span className="font-mono text-[var(--text-secondary)] sm:text-right break-all">
-                  Student_Digital_Starter_Pack_2026_779b5092.pdf (staged privately)
+                  {ebook.pdfFileName || 'No PDF uploaded yet'}
                 </span>
               </div>
             </div>
@@ -327,7 +323,7 @@ export function AdminEbooksManager() {
             <div className="flex flex-wrap items-center gap-3">
               <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] cursor-pointer hover:bg-[var(--bg-canvas)]">
                 <Upload className="w-3.5 h-3.5" />
-                <span>{uploadingPdf ? 'Uploading & Sealing Path...' : 'Upload PDF to Gated Storage'}</span>
+                <span>{uploadingPdf ? 'Uploading & Sealing Path...' : 'Upload PDF to Private Storage'}</span>
                 <input type="file" accept="application/pdf" onChange={handlePdfUpload} className="hidden" />
               </label>
 
@@ -388,7 +384,7 @@ export function AdminEbooksManager() {
                   detail:
                     ebook.pdfReady && ebook.sealedPdfUrl
                       ? 'Sealed gated path saved'
-                      : 'PDF unavailable (Blaze bucket required)',
+                      : 'PDF unavailable (Upload required)',
                 },
                 {
                   label: 'Email Successfully Delivered',
@@ -452,7 +448,7 @@ export function AdminEbooksManager() {
               Remaining Activation Dependencies
             </h3>
             <ul className="space-y-1.5 leading-relaxed list-disc pl-4">
-              <li>Initialize Blaze Firebase Storage bucket for this project.</li>
+              <li>Configure Supabase private eBook storage for this project.</li>
               <li>Grant backend IAM roles (Firestore &amp; Storage object access) to write leads/access logs and stream PDFs.</li>
               <li>Deploy finalized Firestore and Storage rules, then upload the verified 6-page PDF via this manager.</li>
             </ul>

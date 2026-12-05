@@ -151,6 +151,25 @@ export async function downloadAdminEbookPdf(fallbackFilename = 'Student_Digital_
   return triggerAuthorizedDownload('/api/ebook/download', fallbackFilename, true);
 }
 
+export async function uploadAdminEbookPdf(file: File): Promise<string> {
+  const headers = await getAdminAuthHeaders();
+  headers['Content-Type'] = 'application/pdf';
+
+  const res = await fetch('/api/admin/ebook/upload', {
+    method: 'POST',
+    headers,
+    body: file,
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to upload eBook PDF.');
+  }
+
+  return data.objectPath;
+}
+
 export async function sealContentAdmin(plaintext: string): Promise<string> {
   const headers = await getAdminAuthHeaders();
   const res = await fetch('/api/admin/seal', {

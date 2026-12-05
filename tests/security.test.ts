@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -138,12 +139,22 @@ describe('JPP Security Remediation Suite (Executable Unit + HTTP Tests)', () => 
       createdDeliveries.push(entry);
     },
   };
-
-  const storageStore: BackendStorageStore = {
-    async readFile(objectPath: string) {
-      return mockStorageFiles[objectPath] || null;
-    },
-  };
+ const storageStore: BackendStorageStore = {
+  async readFile(objectPath: string) {
+    return mockStorageFiles[objectPath] || null;
+  },
+  async writeEbookPdf(buffer: Buffer) {
+    const objectPath = `gated/ebooks/${crypto.randomUUID()}.pdf`;
+    mockStorageFiles[objectPath] = {
+      buffer,
+      contentType: 'application/pdf',
+    };
+    return objectPath;
+  },
+  async readEbookPdf(objectPath: string) {
+    return mockStorageFiles[objectPath] || null;
+  },
+};
 
   before(async () => {
     const secrets = resolveRuntimeSecrets({
@@ -478,6 +489,49 @@ describe('JPP Security Remediation Suite (Executable Unit + HTTP Tests)', () => 
     assert.match(
       fsRules,
       /match \/articles\/\{articleId\}[\s\S]*?allow list: if isAdmin\(\) \|\| existing\(\)\.published == true;/
+    );
+  });
+    it('11. Rejects unauthorized eBook PDF uploads', async () => {
+    const response = await fetch(`${baseUrl}/api/admin/ebook/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: SAMPLE_PDF_BYTES,
+    });
+
+    assert.equal(response.status, 403);
+  });
+
+  it('12. Rejects invalid PDF uploads', async () => {
+    const response = await fetch(`${baseUrl}/api/admin/ebook/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer VALID_ADMIN_TOKEN',
+        'Content-Type': 'application/pdf',
+      },
+      body: Buffer.from('This is not a PDF'),
+    });
+
+    assert.equal(response.status, 400);
+  });
+
+  it('13. Uploads valid eBook PDFs using opaque private object paths', async () => {
+    const response = await fetch(`${baseUrl}/api/admin/ebook/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer VALID_ADMIN_TOKEN',
+        'Content-Type': 'application/pdf',
+      },
+      body: SAMPLE_PDF_BYTES,
+    });
+
+    assert.equal(response.status, 201);
+
+    const result = (await response.json()) as { objectPath: string };
+
+    assert.match(result.objectPath, /^gated\/ebooks\/[0-9a-f-]+\.pdf$/i);
+    assert.equal(
+      mockStorageFiles[result.objectPath]?.buffer.equals(SAMPLE_PDF_BYTES),
+      true
     );
   });
 });

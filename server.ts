@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
@@ -92,7 +93,52 @@ const adminDb = adminApp
 const adminStorage = adminApp ? getStorage(adminApp) : null;
 const storageBucketName =
   firebaseStorageBucket || (firebaseProjectId ? `${firebaseProjectId}.firebasestorage.app` : '');
+const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const supabaseServiceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const supabaseEbookBucket = (process.env.SUPABASE_EBOOK_BUCKET || '').trim();
 
+function getSupabaseEbookConfig() {
+  if (!supabaseUrl || !supabaseServiceRoleKey || !supabaseEbookBucket) {
+    throw new BackendIamError(
+      'Supabase private eBook storage is not configured. Check the server environment variables.'
+    );
+  }
+
+  try {
+    const parsedUrl = new URL(supabaseUrl);
+    const isSecureProtocol = parsedUrl.protocol === 'https:';
+    const isLocalDevelopment =
+      parsedUrl.protocol === 'http:' && parsedUrl.hostname === 'localhost';
+
+    if (
+      (!isSecureProtocol && !isLocalDevelopment) ||
+      parsedUrl.username ||
+      parsedUrl.password ||
+      parsedUrl.search ||
+      parsedUrl.hash ||
+      (parsedUrl.pathname !== '' && parsedUrl.pathname !== '/')
+    ) {
+      throw new Error('Invalid Supabase URL');
+    }
+  } catch {
+    throw new BackendIamError('Supabase eBook storage URL is invalid.');
+  }
+
+  return {
+    baseUrl: supabaseUrl,
+    serviceRoleKey: supabaseServiceRoleKey,
+    bucket: supabaseEbookBucket,
+  };
+}
+
+function supabaseEbookObjectUrl(
+  baseUrl: string,
+  bucket: string,
+  objectPath: string
+): string {
+  const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+  return `${baseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodedPath}`;
+}
 function wrapFirebaseAdminError(err: unknown): never {
   const msg = err instanceof Error ? err.message : String(err);
   if (
@@ -242,19 +288,24 @@ const dataStore: BackendDataStore = {
 };
 
 const storageStore: BackendStorageStore = {
+  // Existing Firebase storage: resources and article attachments.
   async readFile(objectPath: string): Promise<{ buffer: Buffer; contentType?: string } | null> {
     if (!adminStorage || !storageBucketName) {
       throw new BackendIamError('Firebase Storage Admin client not initialized.');
     }
+
     if (!isValidGatedObjectPath(objectPath)) {
       return null;
     }
+
     try {
       const file = adminStorage.bucket(storageBucketName).file(objectPath);
       const [exists] = await file.exists();
       if (!exists) return null;
+
       const [metadata] = await file.getMetadata();
       const [buffer] = await file.download();
+
       return {
         buffer,
         contentType: metadata.contentType,
@@ -263,8 +314,76 @@ const storageStore: BackendStorageStore = {
       wrapFirebaseAdminError(err);
     }
   },
-};
 
+  // Supabase storage: eBook PDF uploads.
+  async writeEbookPdf(buffer: Buffer): Promise<string> {
+    const config = getSupabaseEbookConfig();
+    const objectPath = `gated/ebooks/${crypto.randomUUID()}.pdf`;
+
+    try {
+      const response = await fetch(
+        supabaseEbookObjectUrl(config.baseUrl, config.bucket, objectPath),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${config.serviceRoleKey}`,
+            apikey: config.serviceRoleKey,
+            'Content-Type': 'application/pdf',
+            'x-upsert': 'false',
+          },
+          body: new Uint8Array(buffer),
+        }
+      );
+
+      if (!response.ok) {
+        throw new BackendIamError('Supabase could not store the eBook PDF.');
+      }
+
+      return objectPath;
+    } catch (err) {
+      if (err instanceof BackendIamError) throw err;
+      throw new BackendIamError('Supabase eBook storage is currently unavailable.');
+    }
+  },
+
+  // Supabase storage: eBook PDF downloads.
+  async readEbookPdf(
+    objectPath: string
+  ): Promise<{ buffer: Buffer; contentType?: string } | null> {
+    if (!isValidGatedObjectPath(objectPath)) {
+      return null;
+    }
+
+    const config = getSupabaseEbookConfig();
+
+    try {
+      const response = await fetch(
+        supabaseEbookObjectUrl(config.baseUrl, config.bucket, objectPath),
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${config.serviceRoleKey}`,
+            apikey: config.serviceRoleKey,
+          },
+        }
+      );
+
+      if (response.status === 404) return null;
+
+      if (!response.ok) {
+        throw new BackendIamError('Supabase could not retrieve the eBook PDF.');
+      }
+
+      return {
+        buffer: Buffer.from(await response.arrayBuffer()),
+        contentType: response.headers.get('content-type') || 'application/pdf',
+      };
+    } catch (err) {
+      if (err instanceof BackendIamError) throw err;
+      throw new BackendIamError('Supabase eBook storage is currently unavailable.');
+    }
+  },
+};
 const app = createApiApp({
   secrets,
   adminEmail: ADMIN_EMAIL,

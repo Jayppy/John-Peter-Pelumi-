@@ -6,7 +6,8 @@ Unified personal brand, digital skills education, NeoLife product & opportunity 
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router
 - **Backend API**: Express (`server.ts`) co-hosting Vite in development and static assets in production
-- **Database & Auth**: Cloud Firestore + Firebase Authentication (Google Sign-In for admin) + Firebase Storage
+- **Database & Auth**: Cloud Firestore + Firebase Authentication (Google Sign-In for admin)
+- **File Storage**: Supabase private Storage for eBook PDFs; Firebase Storage for gated resources and article attachments
 - **Security**: Eight-Pillar `firestore.rules`, HMAC-SHA256 signed 30-day content gating cookies/tokens, server-side Firebase ID token verification (`verifyIdToken`), and rate-limited form endpoints
 
 ## Project Structure
@@ -23,7 +24,7 @@ Unified personal brand, digital skills education, NeoLife product & opportunity 
 
 ## Environment Setup
 
-See `.env.example` for optional outbound email (Resend or SMTP), FX rate, translation, and ad-connector environment variables. All secrets remain server-side.
+See `.env.example` for server-side environment variables, including Supabase private eBook storage, outbound email (Resend or SMTP), FX rate, translation, and ad connectors. The Supabase service-role key must remain server-side and must never be exposed to the frontend.
 
 ## Scripts
 
